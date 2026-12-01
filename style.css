@@ -132,3 +132,24 @@ input,textarea,select{font:inherit;color:inherit}
 .todo{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #F0F2F5}
 .todo .main{flex:1;cursor:pointer}
 .spin{color:var(--text3);padding:20px;text-align:center}
+
+.conn{display:flex;align-items:stretch;border-bottom:1px solid #F0F2F5}
+.conn .half{flex:1;min-width:0;padding:10px 14px;cursor:pointer;position:relative}
+.conn .half:hover{background:#FAFBFC}
+.conn .half .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conn .half .snip{color:var(--text2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conn .half .tm{font-size:11px;color:var(--text3)}
+.conn .stack{flex:1;min-width:0;display:flex;flex-direction:column}
+.conn .stack .half+.half{border-top:1px dashed var(--line)}
+.connLine{width:2px;background:linear-gradient(var(--tint),var(--blue),var(--tint));margin:8px 0}
+.mailTag{font-size:11px;opacity:.75;margin-bottom:3px}
+.bub{position:relative}
+.reactBtn{position:absolute;top:50%;transform:translateY(-50%);border:0;background:#fff;border-radius:50%;width:28px;height:28px;box-shadow:0 1px 4px #0002;opacity:0;transition:opacity .15s;color:var(--text2);font-size:16px}
+.bub.in .reactBtn{right:-36px}.bub.out .reactBtn{left:-36px}
+.bub:hover .reactBtn{opacity:1}
+.rx{font-size:15px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 7px;margin-top:-8px;margin-bottom:4px;z-index:1}
+.rx.in{align-self:flex-start;margin-left:12px}.rx.out{align-self:flex-end;margin-right:12px}
+.rxPick{position:fixed;background:#fff;border-radius:26px;box-shadow:0 6px 24px #0003;padding:4px 6px;display:flex;z-index:80}
+.rxPick button{border:0;background:none;font-size:24px;width:42px;height:42px;border-radius:50%}
+.rxPick button:hover,.rxPick button.on{background:var(--tint)}
+.fromRow{margin-top:14px}.fromRow select{width:auto;display:inline-block;padding:4px 8px}

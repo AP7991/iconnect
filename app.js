@@ -10,7 +10,7 @@ const linkify = (s) => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" tar
 const isPhone = matchMedia("(pointer:coarse)").matches && innerWidth < 820;
 
 let db, auth, W = null, P = null, offset = 0, phoneAt = 0;
-const S = { chats: [], folders: [], tags: [], feedOn: false, email: null, folder: "all", sub: null, key: null, msgs: [], imgs: new Map(), sort: localStorage.getItem("ic.sort") || "date", box: null, mails: [] };
+const S = { connections: false, chats: [], folders: [], tags: [], feedOn: false, email: null, folder: "all", sub: null, key: null, msgs: [], imgs: new Map(), sort: localStorage.getItem("ic.sort") || "date", box: null, mails: [] };
 
 // ---------- small helpers ----------
 function toast(t) {
@@ -218,6 +218,7 @@ function renderChats() {
   }
   list = sorted(list);
   const box = $("chatList"); box.innerHTML = "";
+  if (S.connections && !q) return renderConnections(list, box);
   if (!list.length) { box.innerHTML = `<div class="spin">${q ? "No chats match." : "No chats here."}</div>`; return; }
   for (const c of list) {
     const f = folderById(c.folder);
@@ -234,6 +235,27 @@ function renderChats() {
       <div class="line1"><div class="snip ${c.unread ? "bold" : ""}" style="flex:1">${snip}</div>${c.unread ? `<span class="count">${c.unread}</span>` : ""}</div>
       ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}</div>`;
     el.onclick = () => openChat(c.key);
+    box.append(el);
+  }
+}
+
+// Connections: linked people side by side
+function renderConnections(list, box) {
+  const used = new Set(), rows = [];
+  for (const c of list) {
+    if (used.has(c.key) || !(c.links || []).length) continue;
+    const others = c.links.map(chatByKey).filter((o) => o && !used.has(o.key));
+    if (!others.length) continue;
+    used.add(c.key); others.forEach((o) => used.add(o.key));
+    rows.push([c, others]);
+  }
+  if (!rows.length) { box.innerHTML = '<div class="spin">No connections here yet. Link two people in the app, or draw a line from one chat to another.</div>'; return; }
+  const half = (c) => { const f = folderById(c.folder);
+    return `<div class="half" data-k="${esc(c.key)}"><div class="nm" style="color:${f ? f.color : "inherit"}">${esc(c.name)}</div><div class="snip">${esc(c.snippet)}</div><div class="tm">${shortTime(c.date)}</div></div>`; };
+  for (const [c, others] of rows) {
+    const el = document.createElement("div"); el.className = "conn";
+    el.innerHTML = half(c) + `<div class="connLine"></div><div class="stack">${others.map(half).join("")}</div>`;
+    el.querySelectorAll("[data-k]").forEach((h) => (h.onclick = () => openChat(h.dataset.k)));
     box.append(el);
   }
 }
@@ -289,17 +311,49 @@ function renderMsgs() {
     b.className = "bub " + (m.in ? "in" : "out") + (failed ? " failed" : "");
     let html = "";
     if (c && c.group && m.in && m.senderName) html += `<div class="from">${esc(m.senderName)}</div>`;
-    if (c && c.email && m.subject && m.in) html += "";
+    if (m.email) html += `<div class="mailTag">✉️ Email · from ${esc(m.fromAddr || m.from)}${!m.in && m.to ? " → " + esc(m.to.replace(/\s*<[^>]*>/g, "")) : ""}</div>`;
     for (const id of m.images || []) html += `<img data-img="${id}" alt="Picture" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="240" height="180" style="background:#0001">`;
     if (m.videos) html += `<div>🎬 Video (open on your phone)</div>`;
     if (m.audios) html += `<div>🎤 Voice message (open on your phone)</div>`;
     if (m.atts) html += `<div>📎 ${m.atts} attachment${m.atts > 1 ? "s" : ""} (open on your phone)</div>`;
     html += linkify(m.body || "");
-    html += `<span class="t">${clock(m.date)}${failed ? " · Not sent" : m.pending || m.type === 4 || m.type === 6 ? " · Sending" : ""}</span>`;
+    html += `<span class="t">${clock(m.date)}${m.email ? "" : " · Text"}${failed ? " · Not sent" : m.pending || m.type === 4 || m.type === 6 ? " · Sending" : ""}</span>`;
     b.innerHTML = html;
+    if (!m.email && m.id && m.body) {
+      const rb = document.createElement("button"); rb.className = "reactBtn"; rb.title = "React"; rb.textContent = "☺";
+      rb.onclick = (e) => { e.stopPropagation(); reactPicker(rb, m); };
+      b.append(rb);
+    }
     box.append(b);
+    if (m.rx && (m.rx.mine || m.rx.theirs)) {
+      const r = document.createElement("div"); r.className = "rx " + (m.in ? "in" : "out");
+      r.textContent = (m.rx.theirs || "") + (m.rx.mine && m.rx.mine !== m.rx.theirs ? m.rx.mine : m.rx.mine ? " 2" : "");
+      box.append(r);
+    }
   }
   for (const img of box.querySelectorAll("img[data-img]")) loadImg(img);
+}
+const QUICK = ["👍", "❤️", "😂", "😮", "😢", "😡", "🙏", "🔥", "🎉", "👏"];
+function reactPicker(anchor, m) {
+  document.querySelectorAll(".rxPick").forEach((x) => x.remove());
+  const p = document.createElement("div"); p.className = "rxPick";
+  for (const e of QUICK) {
+    const b = document.createElement("button"); b.textContent = e;
+    if (m.rx && m.rx.mine === e) b.className = "on";
+    b.onclick = async (ev) => {
+      ev.stopPropagation(); p.remove();
+      const c = chatByKey(S.key), remove = m.rx && m.rx.mine === e;
+      let q = (m.body || "").trim().replace(/\n/g, " "); if (q.length > 60) q = q.slice(0, 60).trim() + "…";
+      const text = (remove ? `Removed ${e} from` : `Reacted ${e} to`) + ` “${q}”`;
+      m.rx = m.rx || {}; m.rx.mine = remove ? null : e; renderMsgs();
+      try { await ask("send", { key: c.key, tid: c.tid, addrs: c.addrs, text }); setTimeout(() => loadMsgs(false), 1500); } catch (er) { toast(er.message); }
+    };
+    p.append(b);
+  }
+  const r = anchor.getBoundingClientRect();
+  p.style.top = Math.max(8, r.top - 52) + "px"; p.style.left = Math.max(8, Math.min(innerWidth - 470, r.left - 200)) + "px";
+  document.body.append(p);
+  setTimeout(() => document.addEventListener("click", () => p.remove(), { once: true }), 0);
 }
 async function loadImg(img) {
   const id = img.dataset.img;
@@ -412,9 +466,21 @@ function eventModal(withKeys) {
     <p class="muted small">Merge fields fill in for each person: {first} {name} {me} {date} {time} {where}</p>
     <label>Invite</label><div id="evPeople"></div>
     <div class="pills" style="margin-top:8px">${linked.filter((l) => !people.includes(l)).map((l) => `<button class="pillBtn" data-add="${esc(l.key)}">🔗 ${esc(l.name)}</button>`).join("")}<button class="pillBtn" id="evAdd">+ Someone else</button></div>
+    <div class="fromRow" id="evFrom"></div>
     <label class="check" style="margin-top:14px"><input type="checkbox" id="evIcs" checked> Add it to my calendar (downloads a calendar file)</label>
     <div class="acts"><button class="btn small" id="evSend">Send invite</button></div>`, (m) => {
     let len = 60, freq = "";
+    const own = {}; // each person's own description
+    const drawFrom = async () => {
+      const box = m.querySelector("#evFrom"); if (!box) return;
+      box.innerHTML = '<span class="muted small">From: …</span>';
+      try {
+        const d = await ask("fromList");
+        box.innerHTML = `<span class="muted small">Emails come from</span> <select id="evFromSel">${d.list.map((x) => `<option ${x === d.from ? "selected" : ""}>${esc(x)}</option>`).join("")}</select> <span class="muted small">· texts from your phone</span>`;
+        box.querySelector("select").onchange = (e) => ask("setFrom", { from: e.target.value }).then(() => toast("Default email address changed")).catch((er) => toast(er.message));
+      } catch (e) { box.innerHTML = ""; }
+    };
+    drawFrom();
     const sel = (id, fn) => m.querySelectorAll(`#${id} button`).forEach((b) => (b.onclick = () => { m.querySelectorAll(`#${id} button`).forEach((x) => x.classList.toggle("on", x === b)); fn(b.dataset.v); }));
     sel("evLen", (v) => { len = Number(v); m.querySelector("#evTime").disabled = len < 0; });
     sel("evRep", (v) => { freq = v; m.querySelector("#evCountRow").hidden = !v; });
@@ -422,7 +488,28 @@ function eventModal(withKeys) {
       m.querySelector("#evPeople").innerHTML = people.map((p, i) => `<div class="todo"><div class="main"><b>${esc(p.name)}</b><div class="muted small">${esc(p.email || (p.addrs || []).join(", "))}</div></div>
         ${p.email ? "" : `<label class="check"><input type="checkbox" data-text="${i}" checked> Text</label>`}
         <label class="check"><input type="checkbox" data-mail="${i}" ${p.email || people.length > 1 ? "checked" : ""}> Email</label>
-        ${i > 0 ? `<button class="iconBtn" data-rm="${i}" title="Remove">✕</button>` : ""}</div>`).join("");
+        <button class="btn small ghost" data-own="${i}">${own[p.key] ? "✏️ Own message" : "Edit message"}</button>
+        ${i > 0 ? `<button class="iconBtn" data-rm="${i}" title="Remove">✕</button>` : ""}</div>
+        <div class="muted small" style="margin:-4px 0 6px" data-sum="${i}"></div>`).join("");
+      const sum = () => people.forEach((p, i) => {
+        const t = m.querySelector(`[data-text="${i}"]`), e = m.querySelector(`[data-mail="${i}"]`), el = m.querySelector(`[data-sum="${i}"]`);
+        const parts = [];
+        if (t && t.checked) parts.push("💬 Text to " + esc((p.addrs || [])[0] || ""));
+        if (e && e.checked) parts.push("✉️ Email to " + esc(p.email || "their saved email"));
+        if (!parts.length) parts.push('<span style="color:var(--red)">Not being sent</span>');
+        if (own[p.key]) parts.push(`“${esc(own[p.key].slice(0, 50))}${own[p.key].length > 50 ? "…" : ""}”`);
+        el.innerHTML = parts.join(" · ");
+      });
+      m.querySelectorAll("[data-text],[data-mail]").forEach((x) => (x.onchange = sum));
+      sum();
+      m.querySelectorAll("[data-own]").forEach((b) => (b.onclick = () => {
+        const p = people[Number(b.dataset.own)];
+        const cur = own[p.key] ?? m.querySelector("#evNote").value.replace(/\{first\}/g, first(p.name)).replace(/\{name\}/g, p.name);
+        const v = prompt(`Description only ${first(p.name)} gets (leave empty to use the shared one):`, cur);
+        if (v === null) return;
+        if (v.trim()) own[p.key] = v.trim(); else delete own[p.key];
+        drawPeople();
+      }));
       m.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { people.splice(Number(b.dataset.rm), 1); drawPeople(); }));
     };
     drawPeople();
@@ -440,6 +527,7 @@ function eventModal(withKeys) {
       const ppl = people.map((p, i) => ({
         name: p.name, key: p.key, email: p.email || "", phone: p.email || p.group ? "" : (p.addrs || [])[0] || "",
         text: !!(m.querySelector(`[data-text="${i}"]`) || {}).checked, mail: !!(m.querySelector(`[data-mail="${i}"]`) || {}).checked,
+        note: own[p.key] || "",
       }));
       const ev = { title, where: m.querySelector("#evWhere").value.trim(), note: m.querySelector("#evNote").value.trim(), start: s, end, allDay, rrule, people: ppl };
       if (m.querySelector("#evIcs").checked) downloadIcs(ev);
@@ -597,7 +685,9 @@ async function loadFeed() {
 // ---------- wiring ----------
 function showTab(t) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-  for (const p of ["chats", "email", "feed"]) $(p).hidden = p !== t;
+  S.connections = t === "connections";
+  for (const p of ["chats", "email", "feed"]) $(p).hidden = p !== (t === "connections" ? "chats" : t);
+  if (t === "chats" || t === "connections") renderChats();
   if (t === "email" && !mailLoaded) loadBoxes();
   if (t === "feed") loadFeed();
 }
