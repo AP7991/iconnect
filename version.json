@@ -1,1 +1,1 @@
-{"versionCode": 47, "versionName": "5.6", "apk": "iConnect.apk", "notes": "Assistant: uses whichever Groq models your key can access."}
+{"versionCode": 48, "versionName": "5.7", "apk": "iConnect.apk", "notes": "Assistant: understands \"ask Kate if...\" as a message, can schedule it for later, no more wrong-name matches."}
