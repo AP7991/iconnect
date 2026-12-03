@@ -1,1 +1,1 @@
-{"versionCode": 46, "versionName": "5.5", "apk": "iConnect.apk", "notes": "Assistant: instant for simple requests, never hangs, shows what went wrong, Stop button."}
+{"versionCode": 47, "versionName": "5.6", "apk": "iConnect.apk", "notes": "Assistant: uses whichever Groq models your key can access."}
