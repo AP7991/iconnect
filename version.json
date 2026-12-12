@@ -1,1 +1,1 @@
-{"versionCode": 61, "versionName": "7.0", "apk": "iConnect.apk", "notes": "Tutoring PA: client messages suggest a message to their tutor (and back), human tone. Test mode with a pretend parent and tutor."}
+{"versionCode": 62, "versionName": "7.1", "apk": "iConnect.apk", "notes": "Suggestions sit under the message; tap for the full plan (text parent, text tutor, then parent once tutor confirms) and quick actions."}
