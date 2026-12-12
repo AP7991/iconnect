@@ -1,1 +1,1 @@
-{"versionCode": 64, "versionName": "7.3", "apk": "iConnect.apk", "notes": "Renaming someone updates the AI suggestions; choose a family's tutor (drag a linked name onto the suggestion, or tap Tutor ▾); smarter step-by-step plans for cancels, reschedules, bookings, sick tutors and more."}
+{"versionCode": 65, "versionName": "7.4", "apk": "iConnect.apk", "notes": "A family and their tutor are now handled as one job: the AI reads both chats together, spots when the tutor confirms or books a time, and puts each suggestion in the right person's chat."}
