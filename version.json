@@ -1,1 +1,1 @@
-{"versionCode": 65, "versionName": "7.4", "apk": "iConnect.apk", "notes": "A family and their tutor are now handled as one job: the AI reads both chats together, spots when the tutor confirms or books a time, and puts each suggestion in the right person's chat."}
+{"versionCode": 66, "versionName": "7.5", "apk": "iConnect.apk", "notes": "Linked tutors show even before you've texted them; renaming someone now changes their name in every AI suggestion straight away."}
